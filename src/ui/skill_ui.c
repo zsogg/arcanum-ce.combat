@@ -815,7 +815,6 @@ void skill_ui_dec_skill(int64_t obj, int skill)
 {
     bool is_pc;
     int base;
-    int level;
     int cost;
     int points;
 
@@ -857,28 +856,25 @@ void skill_ui_dec_skill(int64_t obj, int skill)
     } else {
         skill = GET_BASIC_SKILL(skill);
         base = basic_skill_points_get(obj, skill);
-        level = basic_skill_level(obj, skill);
         cost = basic_skill_cost_dec(obj, skill);
         points = stat_level_get(obj, STAT_UNSPENT_POINTS);
 
-        // NOTE: This code is different from tech skills code path above.
-        while (level == basic_skill_level(obj, skill)) {
-            if (basic_skill_points_set(obj, skill, base - cost) != base - cost) {
-                if (basic_skill_points_get(obj, skill) != 0) {
-                    // NOTE: Verified against 0x57AF98-0x57AFA8 - original calls charedit_error_skill_at_min/zero unconditionally on the basic-skill failure path; transcription faithful.
-                    charedit_error_skill_at_min();
-                } else {
-                    // NOTE: Same original path at 0x57AF9A/0x57B069 and 0x57AFA0; the is_pc/charedit checks are intentionally absent.
-                    charedit_error_skill_is_zero();
-                }
-                return;
+        // Refund once even if a bonus keeps the effective level at the cap.
+        if (basic_skill_points_set(obj, skill, base - cost) != base - cost) {
+            if (basic_skill_points_get(obj, skill) != 0) {
+                // NOTE: Verified against 0x57AF98-0x57AFA8 - original calls charedit_error_skill_at_min/zero unconditionally on the basic-skill failure path; transcription faithful.
+                charedit_error_skill_at_min();
+            } else {
+                // NOTE: Same original path at 0x57AF9A/0x57B069 and 0x57AFA0; the is_pc/charedit checks are intentionally absent.
+                charedit_error_skill_is_zero();
             }
+            return;
+        }
 
-            points = stat_base_set(obj, STAT_UNSPENT_POINTS, points + cost);
-            if (is_pc && charedit_is_created()) {
-                charedit_refresh();
-                intgame_message_window_clear();
-            }
+        stat_base_set(obj, STAT_UNSPENT_POINTS, points + cost);
+        if (is_pc && charedit_is_created()) {
+            charedit_refresh();
+            intgame_message_window_clear();
         }
     }
 }

@@ -30,6 +30,7 @@
 
 #include "obj_harness.h"
 #include "test_harness.h"
+#include "ui/skill_ui.h"
 
 // A critter with a chosen race, at the harness's defaults otherwise.
 static int64_t make_critter(int race)
@@ -299,6 +300,25 @@ TEST(raising_a_skill_is_governed_by_its_own_stat_not_a_shared_one)
     obj_harness_destroy(obj);
 }
 
+TEST(refunding_a_basic_skill_point_does_not_require_a_level_change)
+{
+    // Monstrous critters have a fixed Melee level. This keeps the level
+    // capped without needing the game's background effects in the harness.
+    int64_t obj = make_critter(RACE_HUMAN);
+    obj_field_int32_set(obj, OBJ_F_CRITTER_FLAGS, OCF_MONSTER);
+    stat_base_set(obj, STAT_DEXTERITY, 20);
+    CHECK_INT(basic_skill_points_set(obj, BASIC_SKILL_MELEE, 2), 2);
+    CHECK_INT(stat_base_set(obj, STAT_UNSPENT_POINTS, 1), 1);
+    CHECK_INT(basic_skill_level(obj, BASIC_SKILL_MELEE), 20);
+
+    skill_ui_dec_skill(obj, BASIC_SKILL_MELEE);
+    CHECK_INT(basic_skill_level(obj, BASIC_SKILL_MELEE), 20);
+    CHECK_INT(basic_skill_points_get(obj, BASIC_SKILL_MELEE), 1);
+    CHECK_INT(stat_base_get(obj, STAT_UNSPENT_POINTS), 2);
+
+    obj_harness_destroy(obj);
+}
+
 TEST(item_is_item_distinguishes_items_from_critters)
 {
     int64_t npc = obj_harness_create_proto(OBJ_TYPE_NPC);
@@ -402,6 +422,7 @@ void test_obj_harness_suite(void)
 
     RUN(a_skill_cannot_be_raised_past_what_its_governing_stat_allows);
     RUN(raising_a_skill_is_governed_by_its_own_stat_not_a_shared_one);
+    RUN(refunding_a_basic_skill_point_does_not_require_a_level_change);
 
     RUN(item_is_item_distinguishes_items_from_critters);
 
